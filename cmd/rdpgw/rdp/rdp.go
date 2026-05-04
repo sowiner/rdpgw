@@ -3,15 +3,16 @@ package rdp
 import (
 	"errors"
 	"fmt"
+	"log"
+	"reflect"
+	"strconv"
+	"strings"
+
 	"github.com/bolkedebruin/rdpgw/cmd/rdpgw/rdp/koanf/parsers/rdp"
 	"github.com/fatih/structs"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
-	"log"
-	"reflect"
-	"strconv"
-	"strings"
 )
 
 const (
@@ -129,9 +130,26 @@ func NewBuilderFromFile(filename string) (*Builder, error) {
 	if err := k.UnmarshalWithConf("", &c, t); err != nil {
 		return nil, err
 	}
+
+	// Mark every field that was decoded from the file as forced so it is
+	// always serialised, even when its value happens to equal the field's
+	// tagged default. Fields absent from the file keep the normal
+	// default-skipping behaviour via isZero.
+	unsetSet := make(map[string]struct{}, len(metadata.Unset))
+	for _, name := range metadata.Unset {
+		unsetSet[name] = struct{}{}
+	}
+	forced := make(map[string]struct{})
+	for _, f := range structs.New(&c).Fields() {
+		if _, notDecoded := unsetSet[f.Name()]; !notDecoded {
+			forced[f.Name()] = struct{}{}
+		}
+	}
+
 	return &Builder{
 		Settings: c,
 		Metadata: metadata,
+		forced:   forced,
 	}, nil
 }
 
@@ -223,7 +241,7 @@ func (rb *Builder) isForced(f *structs.Field) bool {
 func (rb *Builder) addStructToString(st interface{}, sb *strings.Builder) {
 	s := structs.New(st)
 	for _, f := range s.Fields() {
-		if isZero(f) && !isSet(f, rb.Metadata) && !rb.isForced(f) {
+		if isZero(f) && !rb.isForced(f) {
 			continue
 		}
 		sb.WriteString(f.Tag("rdp"))
@@ -282,16 +300,6 @@ func isZero(f *structs.Field) bool {
 	}
 
 	return f.IsZero()
-}
-
-func isSet(f *structs.Field, metadata mapstructure.Metadata) bool {
-	for _, v := range metadata.Unset {
-		if v == f.Name() {
-			log.Printf("field %s is unset", f.Name())
-			return true
-		}
-	}
-	return false
 }
 
 func initStruct(st interface{}) {
