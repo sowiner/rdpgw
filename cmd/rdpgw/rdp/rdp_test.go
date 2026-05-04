@@ -48,11 +48,11 @@ func TestLoadFile(t *testing.T) {
 
 func TestNormalizeRdpKey(t *testing.T) {
 	cases := map[string]string{
-		"use multimon": "usemultimon",
-		"USE MULTIMON": "usemultimon",
+		"use multimon":     "usemultimon",
+		"USE MULTIMON":     "usemultimon",
 		"  Use Multimon  ": "usemultimon",
-		"audiomode":     "audiomode",
-		"screen mode id": "screenmodeid",
+		"audiomode":        "audiomode",
+		"screen mode id":   "screenmodeid",
 	}
 	for in, want := range cases {
 		if got := NormalizeRdpKey(in); got != want {
@@ -173,6 +173,49 @@ func TestApplyOverrides_IntValidation(t *testing.T) {
 		[]string{"audiomode"},
 	); err == nil {
 		t.Errorf("expected int parse error for value 'hello'")
+	}
+}
+
+func TestApplyOverrides_RedirectClipboardModes(t *testing.T) {
+	cases := []struct {
+		v    string
+		want int
+	}{
+		{"disable", RedirectClipboardDisable},
+		{"bidirectional", RedirectClipboardBidirectional},
+		{"local to remote", RedirectClipboardLocalToRemote},
+		{"remote-to-local", RedirectClipboardRemoteToLocal},
+		{"dual", RedirectClipboardBidirectional},
+		{"0", RedirectClipboardDisable},
+		{"1", RedirectClipboardBidirectional},
+		{"2", RedirectClipboardLocalToRemote},
+		{"3", RedirectClipboardRemoteToLocal},
+		{"true", RedirectClipboardBidirectional},
+		{"false", RedirectClipboardDisable},
+	}
+
+	for _, c := range cases {
+		b := NewBuilder()
+		err := b.ApplyOverrides(
+			map[string][]string{"redirectclipboard": {c.v}},
+			[]string{"redirectclipboard"},
+		)
+		if err != nil {
+			t.Fatalf("value %q: unexpected error: %v", c.v, err)
+		}
+		if b.Settings.RedirectClipboard != c.want {
+			t.Fatalf("value %q: RedirectClipboard=%d, want %d", c.v, b.Settings.RedirectClipboard, c.want)
+		}
+	}
+}
+
+func TestApplyOverrides_RedirectClipboardInvalid(t *testing.T) {
+	b := NewBuilder()
+	if err := b.ApplyOverrides(
+		map[string][]string{"redirectclipboard": {"sideways"}},
+		[]string{"redirectclipboard"},
+	); err == nil {
+		t.Errorf("expected invalid redirectclipboard mode to return error")
 	}
 }
 

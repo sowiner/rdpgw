@@ -1,21 +1,20 @@
-GO Remote Desktop Gateway
-=========================
+# GO Remote Desktop Gateway
 
 ![Go](https://github.com/bolkedebruin/rdpgw/workflows/Go/badge.svg)
 [![Docker Pulls](https://badgen.net/docker/pulls/bolkedebruin/rdpgw?icon=docker&label=pulls)](https://hub.docker.com/r/bolkedebruin/rdpgw/)
 [![Docker Stars](https://badgen.net/docker/stars/bolkedebruin/rdpgw?icon=docker&label=stars)](https://hub.docker.com/r/bolkedebruin/rdpgw/)
 [![Docker Image Size](https://badgen.net/docker/size/bolkedebruin/rdpgw?icon=docker&label=image%20size)](https://hub.docker.com/r/bolkedebruin/rdpgw/)
 
-
 :star: Star us on GitHub — it helps!
 
 RDPGW is an implementation of the [Remote Desktop Gateway protocol](https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-tsgu/0007d661-a86d-4e8f-89f7-7f77f8824188).
-This allows you to connect with the official Microsoft clients to remote desktops over HTTPS. 
+This allows you to connect with the official Microsoft clients to remote desktops over HTTPS.
 These desktops could be, for example, [XRDP](http://www.xrdp.org) desktops running in containers
 on Kubernetes.
 
 # AIM
-RDPGW aims to provide a full open source replacement for MS Remote Desktop Gateway, 
+
+RDPGW aims to provide a full open source replacement for MS Remote Desktop Gateway,
 including access policies.
 
 # Security requirements
@@ -43,10 +42,10 @@ and a krb5.conf file needs to be provided. The proxy works without the need for 
 the client can connect directly to the gateway.
 
 If local authentication is used the client will need to provide a username and password that is verified
-against PAM. This requires, to ensure privilege separation, that ```rdpgw-auth``` is also running and a
+against PAM. This requires, to ensure privilege separation, that `rdpgw-auth` is also running and a
 valid PAM configuration is provided per typical configuration.
 
-If NTLM authentication is used, the allowed user credentials for the gateway should be configured in the 
+If NTLM authentication is used, the allowed user credentials for the gateway should be configured in the
 configuration file of `rdpgw-auth`.
 
 Finally, RDP hosts that the client wants to connect to are verified against what was provided by / allowed by
@@ -55,6 +54,7 @@ using OpenID Connect. Due to proxies and NAT this is not always possible and thu
 is a security risk.
 
 # Configuration
+
 The configuration is done through a YAML file. The configuration file is read from `rdpgw.yaml` by default.
 At the bottom of this README is an example configuration file. In these sections you will find the most important
 settings.
@@ -67,16 +67,17 @@ mechanisms such as OpenID Connect, Kerberos, PAM, NTLM, and header-based authent
 Technically, cookies are encrypted and signed on the client side relying
 on [Gorilla Sessions](https://www.gorillatoolkit.org/pkg/sessions). PAA tokens (gateway access tokens)
 are generated and signed according to the JWT spec by using [jwt-go](https://github.com/dgrijalva/jwt-go)
-signed with a 256 bit HMAC. 
+signed with a 256 bit HMAC.
 
 ### Multi Factor Authentication (MFA)
+
 RDPGW provides multi-factor authentication out of the box with OpenID Connect integration. Thus
 you can integrate your remote desktops with Keycloak, Okta, Google, Azure, Apple or Facebook
 if you want.
 
 ### Mixing authentication mechanisms
 
-It is technically possible to mix authentication mechanisms. Currently, you can mix local with Kerberos or NTLM. If you enable 
+It is technically possible to mix authentication mechanisms. Currently, you can mix local with Kerberos or NTLM. If you enable
 OpenID Connect it is not possible to mix it with local or Kerberos at the moment.
 
 ### OpenID Connect
@@ -86,7 +87,6 @@ For detailed OpenID Connect setup with providers like Keycloak, Azure AD, Google
 ### Kerberos
 
 For detailed Kerberos setup including keytab generation, DNS requirements, and KDC proxy configuration, see the [Kerberos Authentication Documentation](docs/kerberos-authentication.md).
-
 
 ### PAM/Local Authentication
 
@@ -104,9 +104,9 @@ For detailed configuration and examples, see the [Header Authentication Document
 
 ## TLS
 
-The gateway requires a valid TLS certificate. This means a certificate that is signed by a valid CA that is in the store 
-of your clients. If this is not the case particularly Windows clients will fail to connect. You can either provide a 
-certificate and key file or let the gateway obtain a certificate from letsencrypt. If you want to use letsencrypt make 
+The gateway requires a valid TLS certificate. This means a certificate that is signed by a valid CA that is in the store
+of your clients. If this is not the case particularly Windows clients will fail to connect. You can either provide a
+certificate and key file or let the gateway obtain a certificate from letsencrypt. If you want to use letsencrypt make
 sure that the host is reachable on port 80 from the letsencrypt servers.
 
 For letsencrypt:
@@ -116,115 +116,117 @@ Tls: auto
 ```
 
 for your own certificate:
+
 ```yaml
 Tls: enable
-CertFile: server.pem 
+CertFile: server.pem
 KeyFile: key.pem
 ```
 
-__NOTE__: You can disable TLS on the gateway, but you will then need to make sure a proxy is run in front of it that does
-TLS termination. 
-
+**NOTE**: You can disable TLS on the gateway, but you will then need to make sure a proxy is run in front of it that does
+TLS termination.
 
 ## Example configuration file for Open ID Connect
 
 ```yaml
-# web server configuration. 
+# web server configuration.
 Server:
- # can be set to openid, kerberos, local and ntlm. If openid is used rdpgw expects
- # a configured openid provider, make sure to set caps.tokenauth to true. If local
- # rdpgw connects to rdpgw-auth over a socket to verify users and password. Note:
- # rdpgw-auth needs to be run as root or setuid in order to work. If kerberos is
- # used a keytab and krb5conf need to be supplied. local can be stacked with 
- # kerberos or ntlm authentication, so that the clients selects what it wants.
- Authentication:
-  # - kerberos
-  # - local
-  - openid
-  # - ntlm
- # The socket to connect to if using local auth. Ensure rdpgw auth is configured to
- # use the same socket.
- # AuthSocket: /tmp/rdpgw-auth.sock
- # Basic auth timeout (in seconds). Useful if you're planning on waiting for MFA
- BasicAuthTimeout: 5
- # The default option 'auto' uses a certificate file if provided and found otherwise
- # it uses letsencrypt to obtain a certificate, the latter requires that the host is reachable
- # from letsencrypt servers. If TLS termination happens somewhere else (e.g. a load balancer)
- # set this option to 'disable'. This is mutually exclusive with 'authentication: local'
- # Note: rdp connections over a gateway require TLS
- Tls: auto
- # gateway address advertised in the rdp files and browser
- GatewayAddress: localhost
- # port to listen on (change to 80 or equivalent if not using TLS)
- Port: 443
- # list of acceptable desktop hosts to connect to
- Hosts:
-  - localhost:3389
-  - my-{{ preferred_username }}-host:3389
- # if true the server randomly selects a host to connect to
- # valid options are: 
- #  - roundrobin, which selects a random host from the list (default)
- #  - signed, a listed host specified in the signed query parameter
- #  - unsigned, a listed host specified in the query parameter
- #  - any, allow any host specified in the query parameter, gated by the
- #    AllowedDestinationPorts / AllowPrivateDestinations options below.
- HostSelection: roundrobin 
- # When HostSelection: any, only these TCP ports may be forwarded to.
- # Empty defaults to [3389]. Ignored for the curated host modes
- # (roundrobin, signed, unsigned).
- # AllowedDestinationPorts:
- #  - 3389
- # When HostSelection: any, refuse to forward to loopback / RFC1918 /
- # link-local / IPv6 ULA / unspecified / multicast destinations unless
- # this is true. Default false. Has no effect on the curated host modes.
- # AllowPrivateDestinations: false
- # CIDR allow-list of upstream proxies whose X-Forwarded-For header is
- # trusted when deriving the client IP. Empty (default) makes the
- # gateway ignore X-Forwarded-For and use the request's RemoteAddr.
- # Set this to the proxy/load-balancer subnet that fronts the gateway.
- # TrustedProxies:
- #  - 10.0.0.0/8
- # a random strings of at least 32 characters to secure cookies on the client
- # make sure to share this across the different pods
- SessionKey: thisisasessionkeyreplacethisjetzt
- SessionEncryptionKey: thisisasessionkeyreplacethisnunu!
-  # where to store session details. This can be either file or cookie (default: cookie)
-  # if a file store is chosen, it is required to have clients 'keep state' to the rdpgw
-  # instance they are connected to.
- SessionStore: cookie
-  # tries to set the receive / send buffer of the connections to the client
- # in case of high latency high bandwidth the defaults set by the OS might
- # be to low for a good experience
- # ReceiveBuf: 12582912
- # SendBuf: 12582912 
+  # can be set to openid, kerberos, local and ntlm. If openid is used rdpgw expects
+  # a configured openid provider, make sure to set caps.tokenauth to true. If local
+  # rdpgw connects to rdpgw-auth over a socket to verify users and password. Note:
+  # rdpgw-auth needs to be run as root or setuid in order to work. If kerberos is
+  # used a keytab and krb5conf need to be supplied. local can be stacked with
+  # kerberos or ntlm authentication, so that the clients selects what it wants.
+  Authentication:
+    # - kerberos
+    # - local
+    - openid
+    # - ntlm
+  # The socket to connect to if using local auth. Ensure rdpgw auth is configured to
+  # use the same socket.
+  # AuthSocket: /tmp/rdpgw-auth.sock
+  # Basic auth timeout (in seconds). Useful if you're planning on waiting for MFA
+  BasicAuthTimeout: 5
+  # The default option 'auto' uses a certificate file if provided and found otherwise
+  # it uses letsencrypt to obtain a certificate, the latter requires that the host is reachable
+  # from letsencrypt servers. If TLS termination happens somewhere else (e.g. a load balancer)
+  # set this option to 'disable'. This is mutually exclusive with 'authentication: local'
+  # Note: rdp connections over a gateway require TLS
+  Tls: auto
+  # gateway address advertised in the rdp files and browser
+  GatewayAddress: localhost
+  # port to listen on (change to 80 or equivalent if not using TLS)
+  Port: 443
+  # list of acceptable desktop hosts to connect to
+  Hosts:
+    - localhost:3389
+    - my-{{ preferred_username }}-host:3389
+  # if true the server randomly selects a host to connect to
+  # valid options are:
+  #  - roundrobin, which selects a random host from the list (default)
+  #  - signed, a listed host specified in the signed query parameter
+  #  - unsigned, a listed host specified in the query parameter
+  #  - any, allow any host specified in the query parameter, gated by the
+  #    AllowedDestinationPorts / AllowPrivateDestinations options below.
+  HostSelection: roundrobin
+  # When HostSelection: any, only these TCP ports may be forwarded to.
+  # Empty defaults to [3389]. Ignored for the curated host modes
+  # (roundrobin, signed, unsigned).
+  # AllowedDestinationPorts:
+  #  - 3389
+  # When HostSelection: any, refuse to forward to loopback / RFC1918 /
+  # link-local / IPv6 ULA / unspecified / multicast destinations unless
+  # this is true. Default false. Has no effect on the curated host modes.
+  # AllowPrivateDestinations: false
+  # CIDR allow-list of upstream proxies whose X-Forwarded-For header is
+  # trusted when deriving the client IP. Empty (default) makes the
+  # gateway ignore X-Forwarded-For and use the request's RemoteAddr.
+  # Set this to the proxy/load-balancer subnet that fronts the gateway.
+  # TrustedProxies:
+  #  - 10.0.0.0/8
+  # a random strings of at least 32 characters to secure cookies on the client
+  # make sure to share this across the different pods
+  SessionKey: thisisasessionkeyreplacethisjetzt
+  SessionEncryptionKey:
+    thisisasessionkeyreplacethisnunu!
+    # where to store session details. This can be either file or cookie (default: cookie)
+    # if a file store is chosen, it is required to have clients 'keep state' to the rdpgw
+    # instance they are connected to.
+  SessionStore:
+    cookie
+    # tries to set the receive / send buffer of the connections to the client
+  # in case of high latency high bandwidth the defaults set by the OS might
+  # be to low for a good experience
+  # ReceiveBuf: 12582912
+  # SendBuf: 12582912
 # Open ID Connect specific settings
 OpenId:
- ProviderUrl: http://keycloak/auth/realms/test
- ClientId: rdpgw
- ClientSecret: your-secret
+  ProviderUrl: http://keycloak/auth/realms/test
+  ClientId: rdpgw
+  ClientSecret: your-secret
 # Kerberos:
 #  Keytab: /etc/keytabs/rdpgw.keytab
 #  Krb5conf: /etc/krb5.conf
 #  enabled / disabled capabilities
 Caps:
- SmartCardAuth: false
- # required for openid connect
- TokenAuth: true
- # connection timeout in minutes, 0 is limitless
- IdleTimeout: 10
- EnablePrinter: true
- EnablePort: true
- EnablePnp: true
- EnableDrive: true
- EnableClipboard: true
+  SmartCardAuth: false
+  # required for openid connect
+  TokenAuth: true
+  # connection timeout in minutes, 0 is limitless
+  IdleTimeout: 10
+  EnablePrinter: true
+  EnablePort: true
+  EnablePnp: true
+  EnableDrive: true
+  EnableClipboard: true
 Client:
   # template rdp file to use for clients
-  # rdp file settings and their defaults see here: 
+  # rdp file settings and their defaults see here:
   # https://docs.microsoft.com/en-us/windows-server/remote/remote-desktop-services/clients/rdp-files
   defaults: /etc/rdpgw/default.rdp
   # this is a go string templated with {{ username }} and {{ token }}
   # the example below uses the ASCII field separator to distinguish
-  # between user and token 
+  # between user and token
   UsernameTemplate: "{{ username }}@bla.com\x1f{{ token }}"
   # If true puts splits "user@domain.com" into the user and domain component so that
   # domain gets set in the rdp file and the domain name is stripped from the username
@@ -256,7 +258,7 @@ Security:
 
 ## How to build & install
 
-__NOTE__: a [docker image](https://hub.docker.com/r/bolkedebruin/rdpgw/) is available on docker hub, which removes the need for building and installing go.
+**NOTE**: a [docker image](https://hub.docker.com/r/bolkedebruin/rdpgw/) is available on docker hub, which removes the need for building and installing go.
 
 Ensure that you have `make` (comes with standard build tools, like `build-essential` on Debian), `go` (version 1.19 or above), and development files for PAM (`libpam0g-dev` on Debian) installed.
 
@@ -269,15 +271,16 @@ make install
 ```
 
 ## Testing locally
-A convenience docker-compose allows you to test the RDPGW locally. It uses [Keycloak](http://www.keycloak.org) 
+
+A convenience docker-compose allows you to test the RDPGW locally. It uses [Keycloak](http://www.keycloak.org)
 and [xrdp](http://www.xrdp.org) and exposes it services on port 9443. You will need to allow your browser
 to connect to localhost with and self signed security certificate. For chrome set `chrome://flags/#allow-insecure-localhost`.
 The username to login to both Keycloak and xrdp is `admin` as is the password.
 
-__NOTE__: The redirecting relies on DNS. Make sure to add ``127.0.0.1	keycloak`` to your `/etc/hosts` file to ensure
+**NOTE**: The redirecting relies on DNS. Make sure to add `127.0.0.1	keycloak` to your `/etc/hosts` file to ensure
 that the redirect works.
 
-__NOTE__: The local testing environment uses a self signed certificate. This works for MAC clients, but not for Windows.
+**NOTE**: The local testing environment uses a self signed certificate. This works for MAC clients, but not for Windows.
 If you want to test it on Windows you will need to provide a valid certificate.
 
 ```bash
@@ -291,19 +294,21 @@ docker-compose -f docker-compose-arm64.yml up
 # or for local or pam
 docker-compose -f docker-compose-local.yml up
 ```
-    
-You can then connect to the gateway at `https://localhost:9443/connect` for the OpenID connect flavors which will start 
-the authentication flow. Or you can connect directly with the gateway set and the host set to ``xrdp`` if using the ``local`` 
-flavor. You can login with 'admin/admin'. The RDP file will download and you can open it with a remote 
+
+You can then connect to the gateway at `https://localhost:9443/connect` for the OpenID connect flavors which will start
+the authentication flow. Or you can connect directly with the gateway set and the host set to `xrdp` if using the `local`
+flavor. You can login with 'admin/admin'. The RDP file will download and you can open it with a remote
 desktop client. Also for logging in 'admin/admin' will work.
 
 ## Use
+
 Point your browser to `https://your-gateway/connect`. After authentication
 and RDP file will download to your desktop. This file can be opened by one
 of the remote desktop clients and it will try to connect to the gateway and
 desktop host behind it.
 
 ### Overriding RDP options from the URL
+
 The `/connect` endpoint can apply caller-supplied RDP setting overrides from
 URL query parameters when (and only when) the operator explicitly opts in.
 This lets users vary settings such as multi-monitor, audio mode or
@@ -312,17 +317,24 @@ clipboard redirection without maintaining separate RDP templates.
 The query parameter name is the underlying RDP key with whitespace removed
 and lowercased. For example:
 
-| RDP key (in the file) | Query parameter |
-|-----------------------|-----------------|
-| `use multimon`        | `usemultimon`   |
-| `audiomode`           | `audiomode`     |
+| RDP key (in the file) | Query parameter     |
+| --------------------- | ------------------- |
+| `use multimon`        | `usemultimon`       |
+| `audiomode`           | `audiomode`         |
 | `redirectclipboard`   | `redirectclipboard` |
-| `screen mode id`      | `screenmodeid`  |
+| `screen mode id`      | `screenmodeid`      |
 
 Values are validated against the field type: booleans accept `0`/`1` or
 `true`/`false`, integers must parse as base-10 numbers, strings are taken
 verbatim. Unknown query parameters are ignored so the existing `host`,
 etc. continue to work.
+
+For `redirectclipboard`, directional modes are also supported:
+
+- `disable` (or `0`)
+- `bidirectional` (or `1`)
+- `local to remote` (or `2`)
+- `remote to local` (or `3`)
 
 To enable, list the keys you want to expose under `client.rdpoverridablekeys`
 in your YAML configuration (or via the `RDPGW_CLIENT__RDPOVERRIDABLEKEYS`
@@ -343,6 +355,7 @@ username) always win over URL parameters even if an operator adds those
 keys to the allow-list — but adding sensitive keys is still discouraged.
 
 ## Integration
+
 The gateway exposes an endpoint for the verification of user tokens at
 https://yourserver/tokeninfo . The query parameter is 'access_token' so
 you can just do a GET to https://yourserver/tokeninfo?access_token=<token> .
@@ -351,28 +364,31 @@ It will return 200 OK with the decrypted token.
 In this way you can integrate, for example, it with [pam-jwt](https://github.com/bolkedebruin/pam-jwt).
 
 ## Client Caveats
-The several clients that Microsoft provides come with their own caveats. 
-The most important one is that the default client on Windows ``mstsc`` does 
+
+The several clients that Microsoft provides come with their own caveats.
+The most important one is that the default client on Windows `mstsc` does
 not support basic authentication. This means you need to use either OpenID Connect,
 Kerberos or ntlm authentication.
 
-In addition to that, ``mstsc``, when configuring a gateway directly in the client requires
+In addition to that, `mstsc`, when configuring a gateway directly in the client requires
 you to either:
- * "save the credentials" for the gateway
- * or specify a (random) domain name in the username field (e.g. ``.\username``) when prompted for the gateway credentials,
- 
+
+- "save the credentials" for the gateway
+- or specify a (random) domain name in the username field (e.g. `.\username`) when prompted for the gateway credentials,
+
 otherwise the client will not connect at all (it won't send any packages to the gateway) and it will keep on asking for new credentials.
 
-Finally, ``mstsc`` requires a valid certificate on the gateway.
+Finally, `mstsc` requires a valid certificate on the gateway.
 
-Additionally, ``mstsc`` is more restrictive about SSL cipher suites compared to other RDP clients. When using a reverse proxy like nginx for TLS termination, you may need to configure specific cipher suites that ``mstsc`` supports. A working configuration for nginx ``ssl_ciphers`` is:
+Additionally, `mstsc` is more restrictive about SSL cipher suites compared to other RDP clients. When using a reverse proxy like nginx for TLS termination, you may need to configure specific cipher suites that `mstsc` supports. A working configuration for nginx `ssl_ciphers` is:
+
 ```
 ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES128-GCM-SHA256
 ```
 
-``mstsc`` also requires server names rather than IP addresses for connections, despite Microsoft's documentation suggesting otherwise. When configuring hosts in the rdpgw configuration, ensure you use hostnames.
+`mstsc` also requires server names rather than IP addresses for connections, despite Microsoft's documentation suggesting otherwise. When configuring hosts in the rdpgw configuration, ensure you use hostnames.
 
-Furthermore, the ``mstsc`` client sends the hostname including the port number when establishing connections. To ensure proper host verification, configure your hosts in the rdpgw configuration file with the port numbers included (e.g., ``myserver:3389`` even for the default RDP port 3389).
+Furthermore, the `mstsc` client sends the hostname including the port number when establishing connections. To ensure proper host verification, configure your hosts in the rdpgw configuration file with the port numbers included (e.g., `myserver:3389` even for the default RDP port 3389).
 
 The Microsoft Remote Desktop Client from the Microsoft Store does not have these issues,
 but it requires that the username and password used for authentication are the same for
@@ -387,7 +403,9 @@ Third party clients like [FreeRDP](https://www.freerdp.com) might also provide m
 flexibility.
 
 ## TODO
-* Improve Web Interface
+
+- Improve Web Interface
 
 # Acknowledgements
-* This product includes software developed by the Thomson Reuters Global Resources. ([go-ntlm](https://github.com/m7913d/go-ntlm) - BSD-4 License)
+
+- This product includes software developed by the Thomson Reuters Global Resources. ([go-ntlm](https://github.com/m7913d/go-ntlm) - BSD-4 License)

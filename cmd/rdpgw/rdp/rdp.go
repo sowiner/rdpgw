@@ -28,6 +28,13 @@ const (
 	SourceCookie
 )
 
+const (
+	RedirectClipboardDisable       = 0
+	RedirectClipboardBidirectional = 1
+	RedirectClipboardLocalToRemote = 2
+	RedirectClipboardRemoteToLocal = 3
+)
+
 type RdpSettings struct {
 	AllowFontSmoothing                    bool   `rdp:"allow font smoothing" default:"0"`
 	AllowDesktopComposition               bool   `rdp:"allow desktop composition" default:"0"`
@@ -64,7 +71,7 @@ type RdpSettings struct {
 	DeviceStoreRedirect                   string `rdp:"devicestoredirect" default:"false"`
 	DriveStoreRedirect                    string `rdp:"drivestoredirect" default:"false"`
 	KeyboardHook                          int    `rdp:"keyboardhook" default:"2"`
-	RedirectClipboard                     bool   `rdp:"redirectclipboard" default:"true"`
+	RedirectClipboard                     int    `rdp:"redirectclipboard" default:"0"`
 	RedirectComPorts                      bool   `rdp:"redirectcomports" default:"false"`
 	RedirectLocation                      bool   `rdp:"redirectlocation" default:"false"`
 	RedirectPrinters                      bool   `rdp:"redirectprinters" default:"true"`
@@ -141,7 +148,7 @@ func NewBuilderFromFile(filename string) (*Builder, error) {
 	}
 	forced := make(map[string]struct{})
 	for _, f := range structs.New(&c).Fields() {
-		if _, notDecoded := unsetSet[f.Name()]; !notDecoded {
+		if _, notDecoded := unsetSet[f.Tag("rdp")]; !notDecoded {
 			forced[f.Name()] = struct{}{}
 		}
 	}
@@ -368,6 +375,14 @@ func setVariable(f *structs.Field, v string) error {
 }
 
 func setRdpFieldFromString(f *structs.Field, v string) error {
+	if f.Tag("rdp") == "redirectclipboard" {
+		mode, err := parseRedirectClipboardMode(v)
+		if err != nil {
+			return err
+		}
+		return f.Set(mode)
+	}
+
 	switch f.Kind() {
 	case reflect.String:
 		return f.Set(v)
@@ -388,5 +403,24 @@ func setRdpFieldFromString(f *structs.Field, v string) error {
 		}
 	default:
 		return fmt.Errorf("unsupported rdp field kind %s", f.Kind())
+	}
+}
+
+func parseRedirectClipboardMode(v string) (int, error) {
+	nv := NormalizeRdpKey(v)
+	nv = strings.ReplaceAll(nv, "-", "")
+	nv = strings.ReplaceAll(nv, "_", "")
+
+	switch nv {
+	case "0", "false", "disable", "disabled", "off", "none":
+		return RedirectClipboardDisable, nil
+	case "1", "true", "dual", "both", "bidirectional", "enable", "enabled", "on":
+		return RedirectClipboardBidirectional, nil
+	case "2", "localtoremote", "local2remote", "upload":
+		return RedirectClipboardLocalToRemote, nil
+	case "3", "remotetolocal", "remote2local", "download":
+		return RedirectClipboardRemoteToLocal, nil
+	default:
+		return 0, fmt.Errorf("expected one of disable/bidirectional/local-to-remote/remote-to-local (or 0/1/2/3), got %q", v)
 	}
 }
