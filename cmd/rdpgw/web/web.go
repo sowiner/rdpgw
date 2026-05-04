@@ -236,9 +236,10 @@ func (c *Config) NewHandler() *Handler {
 	return handler
 }
 
-// loadWebConfig sets up the web interface configuration with defaults
+// loadWebConfig sets up the web interface configuration with defaults,
+// then overlays values from config.json in the templates path if present.
 func (h *Handler) loadWebConfig() {
-	// Set defaults - these can be overridden by the main config system later
+	// Set defaults - these can be overridden by config.json
 	h.webConfig = &WebConfig{}
 	h.webConfig.Branding.Title = "RDP Gateway"
 	h.webConfig.Branding.Logo = "RDP Gateway"
@@ -252,6 +253,21 @@ func (h *Handler) loadWebConfig() {
 	h.webConfig.Theme.SecondaryColor = "#764ba2"
 	h.webConfig.Theme.SuccessColor = "#38b2ac"
 	h.webConfig.Theme.ErrorColor = "#c53030"
+
+	// Load config.json from templates path if it exists
+	configPath := filepath.Join(h.templatesPath, "config.json")
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("Warning: Failed to read %s: %v", configPath, err)
+		}
+		return
+	}
+	if err := json.Unmarshal(data, h.webConfig); err != nil {
+		log.Printf("Warning: Failed to parse %s: %v", configPath, err)
+		return
+	}
+	log.Printf("Loaded web config from %s", configPath)
 }
 
 // loadHTMLTemplate loads the HTML template
